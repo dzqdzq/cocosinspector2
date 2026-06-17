@@ -1,0 +1,25 @@
+{
+  "name": "cocos_inspector",
+  "version": "2.2.1",
+  "description": "Cocos Runtime Inspector",
+  "author": "chuan.zhang",
+  "main": "main.js",
+  "scene-script": "scene-script.js",
+  "main-menu": {
+    "i18n:MAIN_MENU.package.title/Cocos Inspector/preview Mode": {
+      "message": "cocos_inspector:previewMode",
+      "accelerator": "Shift+Enter"
+    },
+    "i18n:MAIN_MENU.package.title/Cocos Inspector/build Mode": {
+      "message": "cocos_inspector:buildMode"
+    },
+    "i18n:MAIN_MENU.package.title/Cocos Inspector/open Custom Page": {
+      "message": "cocos_inspector:openCustomPage"
+    },
+    "i18n:MAIN_MENU.package.title/Cocos Inspector/refresh": {
+      "message": "cocos_inspector:refresh"
+    }
+  },
+  "dependencies": {},
+  "_storeId": "321e05007769dcbd65668e4d1cd92911"
+}

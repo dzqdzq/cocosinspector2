@@ -1,0 +1,248 @@
+<html>
+
+<head>
+    <link rel="stylesheet" href="static/css/iconfont.css">
+    <script src="vue.min.js"></script>
+    <meta charset="utf-8">
+    <link href="static/css/dark.css" rel="stylesheet" id="themeCss"/>
+</head>
+
+<body>    
+    <div id="app" style="visibility:hidden;" @contextmenu="showAppMenu" @click="closePops">
+        <div class="gamePanel" :style="setting.gamePanelStyle">
+            <div class="gamebtns" :style="setting.gameBtnStyle">
+                <div class="gameBtnsLeft">
+                    <button @click="refresh" title="刷新游戏">
+                        <span class="iconfont icon-shuaxin"></span>
+                    </button>
+                </div>
+                <div class="gameBtnsRight">
+                    <button @click="playOrPause" title="恢复/暂停游戏">
+                        <span :class="[pauseIcon]"></span>
+                    </button>
+                    <button @click="toggleFps" title="显示隐藏FPS信息">
+                        <span class="iconfont icon-zoushi"></span>
+                    </button>
+                    <button @click="toggleSnd" title="静音/恢复">
+                        <span v-if="!setting.isMuted" class="iconfont icon-sound-"></span>
+                        <span v-if="setting.isMuted" class="iconfont icon-sound-1"></span>
+                    </button>
+                    <button @click="toggleHover" title="通过悬停方式定位节点" :style="hoverBtnStyle">
+                        <span class="iconfont icon-aim1" ></span>
+                    </button>
+                    <button @click="toggleDesignMode" :style="designBtnStyle" title="开关设计模式：可拖拽场景中的节点">
+                        <span class="iconfont icon-drag"></span>
+                    </button>
+                    <button @click.stop="showResolutionSelector=!showResolutionSelector" title="调整分辨率" :style="resolutionBtnStyle">
+                        <span class="iconfont icon-xuanzhuan"></span>
+                    </button>
+                </div>
+            </div>
+            <resolution-resizer></resolution-resizer>
+            <resolution-selector v-if="showResolutionSelector"></resolution-selector>
+            <hr>
+            <!-- http://gameview.creator-star.cn/cocos/cake/index.html -->
+            <!-- http://localhost:7456 -->
+            <webview ref="wv" preload="./preload.js" :src="gameUrl"
+                :style="setting.webviewStyle" :disablewebsecurity="disableWebSec" partition="persist:game" nodeintegrationinsubframes="true"
+                webpreferences="contextIsolation=no"></webview>
+            <hr>
+            <div class="logs" ref="logs">
+                <div class="logItem" v-for="l in smallLogs" :style="{color:logColor(l.t)}"><span class="logTime">{{l.time}}:</span>{{l.d}}</div>
+            </div>
+        </div>
+        <div class="nodePanel" v-show="!setting.simpleMode">
+            <div class="tab" :style="setting.tabStyle">
+                <div class="tabs" ref="tabs" >
+                    <div :class="{tabItem:true,selected:tab==0}" @click="tab=0" @contextmenu.stop="showMenu">
+                        <img width="16" height="16" src="unpack://static/icon/assets/scene.png"/>{{sceneName}}
+                        <a v-show="showRefreshTreeBtn" @click="forceUpdateTree" class="iconfont icon-shuaxin"></a>
+                    </div>
+                    <div :class="{tabItem:true,selected:tab==1}" @click="tab=1">
+                        <span class="iconfont icon-terminal-box-line"></span>开发者工具
+                    </div>
+                    <div :class="{tabItem:true,selected:tab==2}" @click="tab=2">
+                        <span class="iconfont icon-jiarehuoyan-xianxing"></span>Cocos信息
+                    </div>
+
+                </div>
+
+                <div>
+                    <button @click.stop="showHelp" title="帮助">
+                        <span class="iconfont icon-help"></span>
+                    </button>
+                    <!-- <button @click="location.reload()" title="Refresh Plugin">
+                        <span class="iconfont icon-shuaxin"></span>
+                    </button> -->
+                    <button @click.stop="showSetting" title="设置">
+                        <span class="iconfont icon-shezhi" ></span>
+                    </button>
+                </div>
+            </div>
+            <!-- <hr> -->
+            <!-- "n","deep","selected","close" -->
+            <div style="display:flex;flex:1;position:relative;" v-show="tab==0">
+                
+                <div v-if="nodeTree" class="nodeTree">
+                    <div style="min-width: max-content;">
+                    <node-view v-for="sn in nodeTree.children" :n="sn" :deep="1" :selected="selectedNode==sn.id"
+                        :key="sn.id"></node-view>
+                    </div>
+                </div>
+                <div v-show="!nodeTree" style="font-size: 50px;text-align: center;margin: 100px auto auto;text-shadow: 3px 3px 4px #0000004a;">
+                    <div style="color: rgb(0 0 0 / 0%);background: linear-gradient(60deg, #36d1ff, #fafdff, #23b2ff, #ffff72);background-clip: text;-webkit-background-clip: text;">COCOS</div> 
+                    <div style="color: rgb(0 0 0 / 0%);background: linear-gradient(60deg, #b3b3b38c, #fafdff, #656565, #b7b7b0);background-clip: text;-webkit-background-clip: text;">INSPECTOR</div>
+                    
+                    <div style="font-size: 20px;margin-top: auto;color: rgb(31, 154, 255);">
+                        加载中...
+                    </div>
+                    <!-- <div style="font-size: 0.5em;">loading...</div> -->
+                </div>
+                
+                <div class="inspectPanel" v-if="nodeDetail">
+                    <node-detail-view :detail="nodeDetail"></node-detail-view>
+                    <node-component v-for="com in nodeDetail.coms" :com="com" :key="com"></node-component>
+                </div>
+                <search-panel></search-panel>
+            </div>
+            <webview v-show="tab==1" ref="devtools" src="about:blank" webpreferences="contextIsolation=no"></webview>
+            <cocos-panel v-if="tab==2"></cocos-panel>
+        </div>
+        <my-help ref="help"></my-help>
+    </div>
+
+    
+    <div class="settingBox" id="setting">
+        <transition name="slide-fade">
+            <div class="setting" style="display: none;" v-show="show" @click.stop >
+
+                <div class="settingHeader">
+                    <span class="iconfont icon-shanchu" @click="close" style="font-size: 1.5em;"></span>
+                    <div class="settingTitle"><img src="static/images/icon.png"/> 设置 </div>
+
+                </div>
+
+                <!-- <hr> -->
+<label>
+                    主题：
+                    <select v-model="theme" @change="saveToStorage">
+                        <option value="dark">Dark</option>
+                        <option value="light">Light</option>
+                    </select>
+                </label>
+                <label>
+                    游戏视图下方日志数量：
+                    <!-- {{logCount}} -->
+                    <input type="number" @change="saveToStorage" v-model.number="logCount" step="1" min="0" max="100"  />
+                </label>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="propertyAlignLeft" step="1" min="0" max="100"  />
+                    属性名左对齐
+                </label>
+                
+                <label>
+                    打开数组，当长度小于或等于：
+                    <input type="number" @change="saveToStorage" v-model.number="openArrayLimit" step="1" min="0" max="100"  />
+                </label>
+                <label>
+                    Prefab节点的文字尺寸：
+                    <br>
+                    <div style="display: flex;">
+                        <input @change="saveToStorage" min="1" max="1.5" step="0.01" type="range" v-model.number="prefabFontSize" />{{prefabFontSize}}
+                    </div>
+                </label>
+                <hr>
+                <br>
+                <label>
+                    Url参数：
+                    <!-- {{logCount}} -->
+                    <br>
+                    <textarea @contextmenu="showInputMenu()" placeholder="?xxx=y&abc=d" @change="saveToStorage" v-model="urlParams" ></textarea>
+                </label>
+                <label>
+                    自定义Url：
+                    <!-- {{logCount}} -->
+                    <span class="settingDesc">可通过菜单[open Custom Page]打开：</span>
+                    <br>
+                    <textarea @contextmenu="showInputMenu()" placeholder="example:?http://xxx.com" @blur="saveToStorage"
+                        v-model="customUrl"></textarea>
+                </label>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="retinaEnable" />
+                    开启视网膜显示模式
+                </label>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="spaceToPause" />
+                    使用空格键暂停/恢复游戏
+                </label>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="autoUpdateTree" />
+                    自动刷新节点树
+                </label>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="syncNodeDetail" />
+                    自动同步选中节点属性的变化
+                </label>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="showZ" />
+                    显示节点的'z'相关属性
+                </label>
+
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="sliderWithInput" />
+                    滑块组件显示一个输入框
+                </label>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="openHttpProxy" />
+                    开启游戏页面http代理
+                    
+                </label>
+                <hr>
+                <label>
+                    代理服务器<br>
+                    <span class="settingDesc">范例:http=http://ip:port;https=https://ip:port</span>
+                    <textarea @contextmenu="showInputMenu()" @blur="saveToStorage"
+                        v-model="httpProxyServer" :disabled="!openHttpProxy" ></textarea>
+                </label>
+                <label>
+                    排除规则<br>
+                    <span class="settingDesc">范例:foobar.com,*foobar.com,*.foobar.com,*foobar.com:99,https://x.\*.y.com:99</span>
+                    <textarea @contextmenu="showInputMenu()" @blur="saveToStorage"
+                        v-model="proxyBypassRules" :disabled="!openHttpProxy"></textarea>
+                </label>
+                
+                <hr>
+                <br>
+                <b>以下设置改变后需要重启插件或CocosCreator</b>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="disableWebSec" />
+                    禁用web安全
+                    <span class="settingDesc">禁用后，游戏页面可跨域</span>
+                </label>
+                <!-- <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="glass" />
+                    Glass Effect
+                    <span class="settingDesc">only support macOS</span>
+                </label> -->
+                <hr>
+                <br>
+                <b>FGUI设置</b>
+                <label>
+                    <input type="checkbox" @change="saveToStorage" v-model="displayAsFairyTree" />
+                    以FariyGUI的设计图纸模式显示节点树
+                </label>
+                <label>
+                    <input type="checkbox" :disabled="!displayAsFairyTree" @change="saveToStorage" v-model="hideFairyComContainer" />
+                    隐藏Fgui组件的Container节点层级
+                </label>
+            </div>
+        </transition>
+    </div>
+
+
+    <script src="./app.js">
+
+    </script>
+</body>
+
+</html>
